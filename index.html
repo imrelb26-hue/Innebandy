@@ -204,8 +204,13 @@
         <p class="dialog-kicker">AI-HJELPER</p>
         <h2>Spør Gemini</h2>
         <p class="dialog-description">
-          Skriv et spørsmål om en kamp eller statistikk for en spiller.
+          Innebygd statistikkhjelper. Skriv om en kamp eller en spiller.
         </p>
+        <div class="gemini-chat" id="gemini-chat" aria-live="polite">
+          <p class="chat-message is-assistant">
+            Hei! Jeg kan svare på spørsmål om turneringen, spillere og keeperstatistikk.
+          </p>
+        </div>
         <form id="gemini-form">
           <label for="gemini-question">Hva vil du vite?</label>
           <textarea
@@ -224,8 +229,7 @@
             </button>
           </div>
           <button type="submit" class="gemini-submit">
-            Åpne Gemini
-            <span aria-hidden="true">↗</span>
+            Spør
           </button>
         </form>
       </div>

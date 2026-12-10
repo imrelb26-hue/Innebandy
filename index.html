@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#10251f">
+    <meta name="theme-color" content="#10253f">
     <meta
       name="description"
       content="Følg toppscorere, assists og keeperredninger i norsk innebandy."
@@ -77,6 +77,17 @@
         </form>
         <p class="search-hint" id="search-hint">Søk i spillerstatistikken for valgt turnering</p>
         <div class="search-results" id="search-results" aria-live="polite"></div>
+        <button
+          type="button"
+          class="ask-gemini-button"
+          id="ask-gemini-button"
+          aria-haspopup="dialog"
+          aria-controls="gemini-dialog"
+        >
+          <span aria-hidden="true">✦</span>
+          Spør Gemini
+          <span aria-hidden="true">↗</span>
+        </button>
       </section>
 
       <section class="leaderboard-section" aria-labelledby="leaders-title">
@@ -110,6 +121,16 @@
               <span>#</span><span>SPILLER / LAG</span><span>MÅL</span>
             </div>
             <ol class="leader-list" id="scorers-list" aria-labelledby="scorers-title"></ol>
+            <button
+              type="button"
+              class="show-more-button"
+              id="scorers-more"
+              aria-controls="scorers-list"
+              aria-expanded="false"
+              hidden
+            >
+              Se mer
+            </button>
           </section>
 
           <section class="leaderboard-card" aria-labelledby="assists-title">
@@ -130,6 +151,16 @@
               <span>#</span><span>SPILLER / LAG</span><span>ASS</span>
             </div>
             <ol class="leader-list" id="assists-list" aria-labelledby="assists-title"></ol>
+            <button
+              type="button"
+              class="show-more-button"
+              id="assists-more"
+              aria-controls="assists-list"
+              aria-expanded="false"
+              hidden
+            >
+              Se mer
+            </button>
           </section>
 
           <section class="leaderboard-card" aria-labelledby="goalkeepers-title">
@@ -144,7 +175,7 @@
                 <span class="card-kicker">SISTE SKANSE</span>
                 <h3 id="goalkeepers-title">Flest redninger</h3>
               </span>
-              <span class="card-number">03</span>
+              <span class="card-number keeper-stars" aria-label="Keeper">★★★</span>
             </div>
             <div class="table-head" aria-hidden="true">
               <span>#</span><span>SPILLER / LAG</span><span>RED</span>
@@ -164,5 +195,40 @@
       <span>Offisiell statistikk fra <a href="https://bandyforbundet.no/" target="_blank" rel="noreferrer">Norges Bandyforbund</a></span>
       <span>Sesongen 2026/27</span>
     </footer>
+
+    <dialog class="gemini-dialog" id="gemini-dialog">
+      <div class="gemini-dialog-content">
+        <button type="button" class="dialog-close" id="gemini-dialog-close" aria-label="Lukk">
+          ×
+        </button>
+        <p class="dialog-kicker">AI-HJELPER</p>
+        <h2>Spør Gemini</h2>
+        <p class="dialog-description">
+          Skriv et spørsmål om en kamp eller statistikk for en spiller.
+        </p>
+        <form id="gemini-form">
+          <label for="gemini-question">Hva vil du vite?</label>
+          <textarea
+            id="gemini-question"
+            name="question"
+            rows="4"
+            placeholder="For eksempel: Hvem var best i den siste kampen?"
+            required
+          ></textarea>
+          <div class="prompt-suggestions" aria-label="Foreslåtte spørsmål">
+            <button type="button" data-prompt="Fortell meg om den siste kampen i turneringen.">
+              Om en kamp
+            </button>
+            <button type="button" data-prompt="Hvem leder statistikken, og hvilke spillere bør jeg følge?">
+              Om en spiller
+            </button>
+          </div>
+          <button type="submit" class="gemini-submit">
+            Åpne Gemini
+            <span aria-hidden="true">↗</span>
+          </button>
+        </form>
+      </div>
+    </dialog>
   </body>
 </html>

@@ -9,12 +9,14 @@ const sources = {
     list: document.querySelector("#scorers-list"),
     stat: "goals",
     label: "mål",
+    showMoreButton: document.querySelector("#scorers-more"),
   },
   assists: {
     url: `${API_BASE}/nbf/floorball/tournament/players/${TOURNAMENT_ID}`,
     list: document.querySelector("#assists-list"),
     stat: "assists",
     label: "assists",
+    showMoreButton: document.querySelector("#assists-more"),
   },
   goalkeepers: {
     url: `${API_BASE}/nbf/floorball/tournament/goalkeeper/${TOURNAMENT_ID}`,
@@ -29,6 +31,11 @@ const searchResults = document.querySelector("#search-results");
 const status = document.querySelector("#data-status");
 const retryButton = document.querySelector("#retry-button");
 const tournamentName = document.querySelector("#tournament-name");
+const askGeminiButton = document.querySelector("#ask-gemini-button");
+const geminiDialog = document.querySelector("#gemini-dialog");
+const geminiDialogClose = document.querySelector("#gemini-dialog-close");
+const geminiForm = document.querySelector("#gemini-form");
+const geminiQuestion = document.querySelector("#gemini-question");
 
 let allPlayers = [];
 
@@ -109,14 +116,21 @@ function renderEmpty(list, message) {
   list.append(item);
 }
 
-function renderList(list, players, label) {
+function renderList(list, players, label, showMoreButton) {
   list.replaceChildren();
+  list.classList.remove("is-collapsed");
+  if (showMoreButton) {
+    showMoreButton.hidden = true;
+    showMoreButton.textContent = "Se mer";
+    showMoreButton.setAttribute("aria-expanded", "false");
+  }
+
   if (players.length === 0) {
     renderEmpty(list, "Statistikk er ikke publisert for denne turneringen ennå.");
     return;
   }
 
-  for (const [index, player] of players.slice(0, 8).entries()) {
+  for (const [index, player] of players.entries()) {
     const item = document.createElement("li");
     item.className = "leader-row";
     item.innerHTML = `
@@ -131,6 +145,21 @@ function renderList(list, players, label) {
       `${new Intl.NumberFormat("no-NO").format(player.value)} ${label}`;
     list.append(item);
   }
+
+  if (showMoreButton) {
+    showMoreButton.hidden = players.length <= 8;
+    list.classList.toggle("is-collapsed", players.length > 8);
+  }
+}
+
+function setupShowMore(button, list) {
+  button.addEventListener("click", () => {
+    const isExpanded = button.getAttribute("aria-expanded") === "true";
+    const nextExpanded = !isExpanded;
+    button.setAttribute("aria-expanded", String(nextExpanded));
+    button.textContent = nextExpanded ? "Vis mindre" : "Se mer";
+    list.classList.toggle("is-collapsed", !nextExpanded);
+  });
 }
 
 function updateSearch() {
@@ -183,6 +212,12 @@ async function loadStatistics() {
   status.querySelector("span:last-child").textContent = "Laster statistikk";
   retryButton.hidden = true;
   allPlayers = [];
+  for (const source of [sources.scorers, sources.assists]) {
+    source.showMoreButton.hidden = true;
+    source.showMoreButton.textContent = "Se mer";
+    source.showMoreButton.setAttribute("aria-expanded", "false");
+    source.list.classList.remove("is-collapsed");
+  }
 
   const [playerResult, goalkeeperResult, tournamentResult, matchesResult] = await Promise.allSettled([
     fetchJson(sources.scorers.url),
@@ -200,8 +235,18 @@ async function loadStatistics() {
       const sourceData = playerResult.value;
       playerStats = normalizePlayers(sourceData, "goals");
       assists = normalizePlayers(sourceData, "assists");
-      renderList(sources.scorers.list, playerStats, sources.scorers.label);
-      renderList(sources.assists.list, assists, sources.assists.label);
+      renderList(
+        sources.scorers.list,
+        playerStats,
+        sources.scorers.label,
+        sources.scorers.showMoreButton,
+      );
+      renderList(
+        sources.assists.list,
+        assists,
+        sources.assists.label,
+        sources.assists.showMoreButton,
+      );
 
       const byName = new Map();
       for (const player of playerStats) {
@@ -277,14 +322,24 @@ async function loadStatistics() {
             .filter((player) => player.value > 0)
             .map((player) => ({ name: player.name, team: player.team, value: player.value }))
             .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
-          renderList(sources.scorers.list, playerStats, sources.scorers.label);
+          renderList(
+            sources.scorers.list,
+            playerStats,
+            sources.scorers.label,
+            sources.scorers.showMoreButton,
+          );
         }
         if (assists.length === 0) {
           assists = fallbackPlayers
             .filter((player) => player.assists > 0)
             .map((player) => ({ name: player.name, team: player.team, value: player.assists }))
             .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
-          renderList(sources.assists.list, assists, sources.assists.label);
+          renderList(
+            sources.assists.list,
+            assists,
+            sources.assists.label,
+            sources.assists.showMoreButton,
+          );
         }
 
         const byName = new Map(allPlayers.map((player) => [`${player.name}|${player.team}`, player]));
@@ -349,6 +404,58 @@ document.querySelector("#player-search-form").addEventListener("submit", (event)
 });
 searchInput.addEventListener("input", updateSearch);
 retryButton.addEventListener("click", loadStatistics);
+
+setupShowMore(sources.scorers.showMoreButton, sources.scorers.list);
+setupShowMore(sources.assists.showMoreButton, sources.assists.list);
+
+askGeminiButton.addEventListener("click", () => {
+  geminiDialog.showModal();
+  geminiQuestion.focus();
+});
+
+geminiDialogClose.addEventListener("click", () => {
+  geminiDialog.close();
+});
+
+geminiDialog.addEventListener("click", (event) => {
+  if (event.target === geminiDialog) geminiDialog.close();
+});
+
+for (const suggestion of document.querySelectorAll("[data-prompt]")) {
+  suggestion.addEventListener("click", () => {
+    geminiQuestion.value = suggestion.dataset.prompt;
+    geminiQuestion.focus();
+  });
+}
+
+geminiForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const question = geminiQuestion.value.trim();
+  if (!question) return;
+
+  const playerContext = allPlayers
+    .slice(0, 25)
+    .map((player) => {
+      const stats = [
+        player.goals === undefined ? "" : `${player.goals} mål`,
+        player.assists === undefined ? "" : `${player.assists} assists`,
+        player.saves === undefined ? "" : `${player.saves} redninger`,
+      ].filter(Boolean).join(", ");
+      return `${player.name} (${player.team}): ${stats}`;
+    })
+    .join("\n");
+  const context = [
+    `Turnering: ${tournamentName.textContent.trim()}`,
+    playerContext ? `Aktuell statistikk:\n${playerContext}` : "Aktuell statistikk er ikke publisert.",
+  ].join("\n");
+  const prompt = `Bruk denne turneringskonteksten når du svarer:\n${context}\n\nSpørsmål: ${question}`;
+  window.open(
+    `https://gemini.google.com/app?q=${encodeURIComponent(prompt)}`,
+    "_blank",
+    "noopener,noreferrer",
+  );
+  geminiDialog.close();
+});
 
 document.querySelector(".source-link").href = KAMPSENTER_URL;
 loadStatistics();

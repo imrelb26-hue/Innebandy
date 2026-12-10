@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="no">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10251f">
+    <meta
+      name="description"
+      content="Følg toppscorere, assists og keeperredninger i norsk innebandy."
+    >
+    <title>Innebandystatistikk | Kampsenteret</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="Innebandystatistikk – hjem">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M20 3.5 34 11.6v16.8l-14 8.1-14-8.1V11.6L20 3.5Z" />
+            <path d="m13.5 25.8 4.1-11.6 5.3 11.6m-7.9-3.1h6.7" />
+          </svg>
+        </span>
+        <span class="brand-name">INNEBANDY<span>STATISTIKK</span></span>
+      </a>
+      <a
+        class="source-link"
+        href="https://bandyforbundet.no/innebandy/?page_id=15828#/sport/72/season/201073/region/447853/tournament/450414/tab/0"
+        target="_blank"
+        rel="noreferrer"
+      >
+        <span class="source-dot" aria-hidden="true"></span>
+        Norges Bandyforbund
+        <span aria-hidden="true">↗</span>
+      </a>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <p class="eyebrow"><span></span> KAMPSENTERET · SESONGEN 2026/27</p>
+          <h1 id="page-title">Tallene bak <span>kampen.</span></h1>
+          <p class="intro-text">
+            Finn spilleren din, følg ligaens form og se hvem som setter sitt preg på sesongen.
+          </p>
+        </div>
+        <div class="season-card" aria-label="Valgt turnering">
+          <span class="season-icon" aria-hidden="true">⌁</span>
+          <span>
+            <span class="season-label">TURNERING</span>
+            <strong id="tournament-name">Ungdomserie – Grønn</strong>
+          </span>
+          <span class="season-chevron" aria-hidden="true">⌄</span>
+        </div>
+      </section>
+
+      <section class="search-section" aria-labelledby="search-title">
+        <div class="search-copy">
+          <span class="search-kicker">SPILLERSØK</span>
+          <h2 id="search-title">Én spiller. Hele historien.</h2>
+        </div>
+        <form class="search-box" role="search" id="player-search-form">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+            <path d="m16 16 4.2 4.2"></path>
+          </svg>
+          <label class="sr-only" for="player-search">Søk etter spillernavn</label>
+          <input
+            id="player-search"
+            name="q"
+            type="search"
+            placeholder="Søk etter spillernavn ..."
+            autocomplete="off"
+            aria-describedby="search-hint"
+          >
+          <span class="search-shortcut" aria-hidden="true">⌕</span>
+        </form>
+        <p class="search-hint" id="search-hint">Søk i spillerstatistikken for valgt turnering</p>
+        <div class="search-results" id="search-results" aria-live="polite"></div>
+      </section>
+
+      <section class="leaderboard-section" aria-labelledby="leaders-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">SESONGEN SÅ LANGT</p>
+            <h2 id="leaders-title">Spillerstatistikk</h2>
+          </div>
+          <div class="live-status" id="data-status" role="status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Laster statistikk</span>
+          </div>
+        </div>
+
+        <div class="leaderboards">
+          <section class="leaderboard-card" aria-labelledby="scorers-title">
+            <div class="card-heading">
+              <span class="card-icon goals-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="8.5"></circle>
+                  <path d="m8.4 4.3 2 4.1 4.3.8 2.8-3.2M10.4 8.4l-3.8 3m8.1-2.2 1.1 4.1-3.2 3.4m-5.8-5.3 3.6 1.1 2.2 4.2"></path>
+                </svg>
+              </span>
+              <span class="card-title-wrap">
+                <span class="card-kicker">PÅ MÅLJAKT</span>
+                <h3 id="scorers-title">Toppscorere</h3>
+              </span>
+              <span class="card-number">01</span>
+            </div>
+            <div class="table-head" aria-hidden="true">
+              <span>#</span><span>SPILLER / LAG</span><span>MÅL</span>
+            </div>
+            <ol class="leader-list" id="scorers-list" aria-labelledby="scorers-title"></ol>
+          </section>
+
+          <section class="leaderboard-card" aria-labelledby="assists-title">
+            <div class="card-heading">
+              <span class="card-icon assists-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M5 18.5h4.2c5.4 0 3.1-12 8.4-12H20m-3.8-3.2L20 6.5l-3.8 3.2"></path>
+                  <circle cx="5" cy="18.5" r="2"></circle>
+                </svg>
+              </span>
+              <span class="card-title-wrap">
+                <span class="card-kicker">LAGSPILLEREN</span>
+                <h3 id="assists-title">Mest assists</h3>
+              </span>
+              <span class="card-number">02</span>
+            </div>
+            <div class="table-head" aria-hidden="true">
+              <span>#</span><span>SPILLER / LAG</span><span>ASS</span>
+            </div>
+            <ol class="leader-list" id="assists-list" aria-labelledby="assists-title"></ol>
+          </section>
+
+          <section class="leaderboard-card" aria-labelledby="goalkeepers-title">
+            <div class="card-heading">
+              <span class="card-icon saves-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 3.5 20 7v5.1c0 4.7-3.4 7.3-8 9.4-4.6-2.1-8-4.7-8-9.4V7l8-3.5Z"></path>
+                  <path d="M8.2 12.1h7.6m-3.8-3.8v7.6"></path>
+                </svg>
+              </span>
+              <span class="card-title-wrap">
+                <span class="card-kicker">SISTE SKANSE</span>
+                <h3 id="goalkeepers-title">Flest redninger</h3>
+              </span>
+              <span class="card-number">03</span>
+            </div>
+            <div class="table-head" aria-hidden="true">
+              <span>#</span><span>SPILLER / LAG</span><span>RED</span>
+            </div>
+            <ol class="leader-list" id="goalkeepers-list" aria-labelledby="goalkeepers-title"></ol>
+          </section>
+        </div>
+        <p class="data-note">
+          Statistikken hentes fra Norges Bandyforbunds Kampsenter.
+          <button type="button" class="retry-button" id="retry-button" hidden>Prøv igjen</button>
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span class="footer-brand">INNEBANDY<span>STATISTIKK</span></span>
+      <span>Offisiell statistikk fra <a href="https://bandyforbundet.no/" target="_blank" rel="noreferrer">Norges Bandyforbund</a></span>
+      <span>Sesongen 2026/27</span>
+    </footer>
+  </body>
+</html>

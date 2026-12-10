@@ -1,0 +1,354 @@
+const API_BASE = "https://api.app04.nbf.clh.no/api/v1";
+const TOURNAMENT_ID = 450414;
+const KAMPSENTER_URL =
+  "https://bandyforbundet.no/innebandy/?page_id=15828#/sport/72/season/201073/region/447853/tournament/450414/tab/0";
+
+const sources = {
+  scorers: {
+    url: `${API_BASE}/nbf/floorball/tournament/players/${TOURNAMENT_ID}`,
+    list: document.querySelector("#scorers-list"),
+    stat: "goals",
+    label: "mål",
+  },
+  assists: {
+    url: `${API_BASE}/nbf/floorball/tournament/players/${TOURNAMENT_ID}`,
+    list: document.querySelector("#assists-list"),
+    stat: "assists",
+    label: "assists",
+  },
+  goalkeepers: {
+    url: `${API_BASE}/nbf/floorball/tournament/goalkeeper/${TOURNAMENT_ID}`,
+    list: document.querySelector("#goalkeepers-list"),
+    stat: "saves",
+    label: "redninger",
+  },
+};
+
+const searchInput = document.querySelector("#player-search");
+const searchResults = document.querySelector("#search-results");
+const status = document.querySelector("#data-status");
+const retryButton = document.querySelector("#retry-button");
+const tournamentName = document.querySelector("#tournament-name");
+
+let allPlayers = [];
+
+function firstValue(record, keys) {
+  for (const key of keys) {
+    const value = record?.[key];
+    if (value !== undefined && value !== null && value !== "") return value;
+  }
+  return "";
+}
+
+function playerName(record) {
+  const directName = firstValue(record, [
+    "playerName",
+    "fullName",
+    "personName",
+    "displayName",
+    "name",
+  ]);
+  if (typeof directName === "string") return directName.trim();
+
+  const first = firstValue(record, ["firstName", "playerFirstName", "personFirstName"]);
+  const last = firstValue(record, ["lastName", "playerLastName", "personLastName"]);
+  if (first || last) return `${first} ${last}`.trim();
+  return "";
+}
+
+function teamName(record) {
+  const team = firstValue(record, ["teamName", "clubName", "team", "club", "organizationName"]);
+  if (typeof team === "string") return team;
+  return firstValue(team, ["teamName", "clubName", "name"]);
+}
+
+function statValue(record, stat) {
+  const keys = stat === "saves"
+    ? ["saves", "saveCount", "shotsSaved", "savesMade", "numberOfSaves", "redninger"]
+    : stat === "goals"
+      ? ["goals", "goalCount", "totalGoals", "numberOfGoals", "mål"]
+      : ["assists", "assistCount", "totalAssists", "numberOfAssists", "goalAssists"];
+  const rawValue = firstValue(record, keys);
+  if (rawValue === "") return null;
+  const value = Number(rawValue);
+  return Number.isFinite(value) ? value : null;
+}
+
+function normalizePlayers(data, stat) {
+  const records = Array.isArray(data) ? data : data?.result;
+  if (!Array.isArray(records)) {
+    throw new Error("Statistikk-API-et returnerte et uventet dataformat.");
+  }
+
+  const players = records
+    .map((record) => ({
+      name: playerName(record),
+      team: teamName(record) || "Ukjent lag",
+      value: statValue(record, stat),
+    }))
+    .filter((player) => player.name && player.value !== null)
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
+  if (records.length > 0 && players.length === 0) {
+    throw new Error("Statistikk-API-et returnerte data i et ukjent format.");
+  }
+  return players;
+}
+
+function renderEmpty(list, message) {
+  list.replaceChildren();
+  const item = document.createElement("li");
+  item.className = "empty-state";
+  item.innerHTML = `
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="8.5"></circle>
+      <path d="M12 8v4m0 4h.01"></path>
+    </svg>
+    <p></p>
+  `;
+  item.querySelector("p").textContent = message;
+  list.append(item);
+}
+
+function renderList(list, players, label) {
+  list.replaceChildren();
+  if (players.length === 0) {
+    renderEmpty(list, "Statistikk er ikke publisert for denne turneringen ennå.");
+    return;
+  }
+
+  for (const [index, player] of players.slice(0, 8).entries()) {
+    const item = document.createElement("li");
+    item.className = "leader-row";
+    item.innerHTML = `
+      <span class="leader-rank"></span>
+      <span class="leader-player"><strong></strong><span></span></span>
+      <span class="leader-value"></span>
+    `;
+    item.querySelector(".leader-rank").textContent = String(index + 1).padStart(2, "0");
+    item.querySelector(".leader-player strong").textContent = player.name;
+    item.querySelector(".leader-player span").textContent = player.team;
+    item.querySelector(".leader-value").textContent =
+      `${new Intl.NumberFormat("no-NO").format(player.value)} ${label}`;
+    list.append(item);
+  }
+}
+
+function updateSearch() {
+  const query = searchInput.value.trim().toLocaleLowerCase("no");
+  searchResults.replaceChildren();
+  if (!query) return;
+
+  const matches = allPlayers.filter((player) =>
+    `${player.name} ${player.team}`.toLocaleLowerCase("no").includes(query),
+  );
+  if (matches.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "search-empty";
+    empty.textContent = allPlayers.length
+      ? "Ingen spillere fant treff på søket ditt."
+      : "Spillersøk blir tilgjengelig når statistikk er publisert.";
+    searchResults.append(empty);
+    return;
+  }
+
+  for (const player of matches.slice(0, 5)) {
+    const result = document.createElement("div");
+    result.className = "search-result";
+    result.innerHTML = `
+      <span class="search-result-name"><strong></strong><span></span></span>
+      <span class="search-result-stats"></span>
+    `;
+    result.querySelector(".search-result-name strong").textContent = player.name;
+    result.querySelector(".search-result-name span").textContent = player.team;
+    result.querySelector(".search-result-stats").textContent = [
+      `${player.goals ?? 0} mål`,
+      `${player.assists ?? 0} assists`,
+      player.saves === undefined ? "" : `${player.saves} redninger`,
+    ].filter(Boolean).join(" · ");
+    searchResults.append(result);
+  }
+}
+
+async function fetchJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Kampsenteret svarte med HTTP ${response.status}.`);
+  }
+  return response.json();
+}
+
+async function loadStatistics() {
+  status.classList.remove("is-error");
+  status.classList.add("is-loading");
+  status.querySelector("span:last-child").textContent = "Laster statistikk";
+  retryButton.hidden = true;
+  allPlayers = [];
+
+  const [playerResult, goalkeeperResult, tournamentResult, matchesResult] = await Promise.allSettled([
+    fetchJson(sources.scorers.url),
+    fetchJson(sources.goalkeepers.url),
+    fetchJson(`${API_BASE}/ta/Tournament/?tournamentId=${TOURNAMENT_ID}`),
+    fetchJson(`${API_BASE}/ta/TournamentMatches/?tournamentId=${TOURNAMENT_ID}`),
+  ]);
+
+  let hasError = false;
+  let playerStats = [];
+  let assists = [];
+
+  if (playerResult.status === "fulfilled") {
+    try {
+      const sourceData = playerResult.value;
+      playerStats = normalizePlayers(sourceData, "goals");
+      assists = normalizePlayers(sourceData, "assists");
+      renderList(sources.scorers.list, playerStats, sources.scorers.label);
+      renderList(sources.assists.list, assists, sources.assists.label);
+
+      const byName = new Map();
+      for (const player of playerStats) {
+        byName.set(`${player.name}|${player.team}`, {
+          name: player.name,
+          team: player.team,
+          goals: player.value,
+          assists: 0,
+        });
+      }
+      for (const player of assists) {
+        const key = `${player.name}|${player.team}`;
+        const existing = byName.get(key) ?? { name: player.name, team: player.team };
+        existing.assists = player.value;
+        if (existing.goals === undefined) existing.goals = 0;
+        byName.set(key, existing);
+      }
+      allPlayers = [...byName.values()];
+    } catch (error) {
+      hasError = true;
+      renderEmpty(sources.scorers.list, error.message);
+      renderEmpty(sources.assists.list, error.message);
+    }
+  } else {
+    hasError = true;
+    renderEmpty(sources.scorers.list, "Kunne ikke hente målstatistikk fra Kampsenteret.");
+    renderEmpty(sources.assists.list, "Kunne ikke hente assiststatistikk fra Kampsenteret.");
+  }
+
+  // The tournament statistics endpoints can be empty while match statistics
+  // are already available. Fall back to published match incidents.
+  if (playerStats.length === 0 || assists.length === 0) {
+    if (matchesResult.status === "fulfilled") {
+      const matches = Array.isArray(matchesResult.value?.matches)
+        ? matchesResult.value.matches
+        : [];
+      const incidentResults = await Promise.allSettled(
+        matches
+          .filter((match) => match.matchResult)
+          .map((match) =>
+            fetchJson(`${API_BASE}/ta/MatchIncidents/?matchId=${match.matchId}`)
+              .then((data) => ({ match, data })),
+          ),
+      );
+
+      const matchPlayers = new Map();
+      for (const result of incidentResults) {
+        if (result.status !== "fulfilled") continue;
+        const { match, data } = result.value;
+        const teamsByOrg = new Map([
+          [match.hometeamId, match.hometeamOverriddenName || match.hometeam],
+          [match.awayteamId, match.awayteamOverriddenName || match.awayteam],
+        ]);
+        for (const incident of data?.matchIncidents || []) {
+          if (incident.incidentType !== "Mål") continue;
+          if (incident.incidentSubType !== "Målscorer" && incident.incidentSubType !== "Assist") continue;
+          if (!incident.firstName && !incident.lastName) continue;
+
+          const name = `${incident.firstName || ""} ${incident.lastName || ""}`.trim();
+          const team = teamsByOrg.get(incident.orgId) || "Ukjent lag";
+          const key = `${name}|${team}`;
+          const existing = matchPlayers.get(key) || { name, team, value: 0, assists: 0 };
+          if (incident.incidentSubType === "Målscorer") existing.value += 1;
+          if (incident.incidentSubType === "Assist") existing.assists += 1;
+          matchPlayers.set(key, existing);
+        }
+      }
+
+      if (matchPlayers.size > 0) {
+        const fallbackPlayers = [...matchPlayers.values()];
+        if (playerStats.length === 0) {
+          playerStats = fallbackPlayers
+            .filter((player) => player.value > 0)
+            .map((player) => ({ name: player.name, team: player.team, value: player.value }))
+            .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
+          renderList(sources.scorers.list, playerStats, sources.scorers.label);
+        }
+        if (assists.length === 0) {
+          assists = fallbackPlayers
+            .filter((player) => player.assists > 0)
+            .map((player) => ({ name: player.name, team: player.team, value: player.assists }))
+            .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
+          renderList(sources.assists.list, assists, sources.assists.label);
+        }
+
+        const byName = new Map(allPlayers.map((player) => [`${player.name}|${player.team}`, player]));
+        for (const player of fallbackPlayers) {
+          const key = `${player.name}|${player.team}`;
+          const existing = byName.get(key) ?? { name: player.name, team: player.team };
+          existing.goals = player.value;
+          existing.assists = player.assists;
+          byName.set(key, existing);
+        }
+        allPlayers = [...byName.values()];
+      }
+    } else {
+      hasError = true;
+    }
+  }
+
+  if (goalkeeperResult.status === "fulfilled") {
+    try {
+      const goalkeepers = normalizePlayers(goalkeeperResult.value, "saves");
+      renderList(sources.goalkeepers.list, goalkeepers, sources.goalkeepers.label);
+      for (const player of goalkeepers) {
+        const existing = allPlayers.find(
+          (item) => item.name === player.name && item.team === player.team,
+        );
+        if (existing) existing.saves = player.value;
+        else allPlayers.push({ ...player, goals: 0, assists: 0, saves: player.value });
+      }
+    } catch (error) {
+      hasError = true;
+      renderEmpty(sources.goalkeepers.list, error.message);
+    }
+  } else {
+    hasError = true;
+    renderEmpty(sources.goalkeepers.list, "Kunne ikke hente keeperstatistikk fra Kampsenteret.");
+  }
+
+  if (tournamentResult.status === "fulfilled") {
+    const tournament = Array.isArray(tournamentResult.value)
+      ? tournamentResult.value[0]
+      : tournamentResult.value;
+    if (tournament?.tournamentName) {
+      tournamentName.textContent = tournament.tournamentName;
+    }
+  } else {
+    hasError = true;
+  }
+
+  status.classList.remove("is-loading");
+  status.classList.toggle("is-error", hasError);
+  status.querySelector("span:last-child").textContent = hasError
+    ? "Noe statistikk kunne ikke lastes"
+    : allPlayers.length === 0
+      ? "Ingen publisert statistikk"
+      : "Oppdatert fra Kampsenteret";
+  retryButton.hidden = !hasError;
+  updateSearch();
+}
+
+document.querySelector("#player-search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+});
+searchInput.addEventListener("input", updateSearch);
+retryButton.addEventListener("click", loadStatistics);
+
+document.querySelector(".source-link").href = KAMPSENTER_URL;
+loadStatistics();

@@ -47,19 +47,6 @@ a {
   text-decoration: none;
 }
 
-.brand-mark,
-.brand-mark svg {
-  width: 35px;
-  height: 35px;
-}
-
-.brand-mark svg {
-  stroke: var(--blue);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
-}
-
 .brand-name,
 .footer-brand {
   font-size: 11px;
@@ -112,7 +99,6 @@ main {
 }
 
 .eyebrow,
-.card-kicker,
 .season-label,
 .search-kicker {
   margin: 0;
@@ -511,57 +497,12 @@ main {
   gap: 11px;
 }
 
-.card-icon {
-  width: 37px;
-  height: 37px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-}
-
-.card-icon svg {
-  width: 21px;
-  height: 21px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.55;
-}
-
-.goals-icon {
-  color: var(--blue-dark);
-  background: #eaf2ff;
-}
-
-.assists-icon {
-  color: #526eae;
-  background: #edf2ff;
-}
-
-.saves-icon {
-  color: #3f67a9;
-  background: #eaf2ff;
-}
-
-.percentage-icon {
-  color: #fff;
-  background: linear-gradient(135deg, #315fa8, #72a5ff);
-  font-size: 15px;
-  font-weight: 800;
-}
-
 .card-title-wrap {
   min-width: 0;
 }
 
-.card-kicker {
-  font-size: 7px;
-  letter-spacing: 1.25px;
-}
-
 .card-title-wrap h3 {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 14px;
   font-weight: 680;
   letter-spacing: -0.25px;
@@ -699,13 +640,6 @@ main {
 
 .show-more-button:hover {
   background: #edf4ff;
-}
-
-.keeper-stars {
-  color: var(--blue-dark);
-  font-size: 10px;
-  letter-spacing: 1px;
-  white-space: nowrap;
 }
 
 .data-note {
@@ -976,12 +910,6 @@ main {
   .site-header {
     height: 64px;
     padding: 0 6%;
-  }
-
-  .brand-mark,
-  .brand-mark svg {
-    width: 31px;
-    height: 31px;
   }
 
   .brand-name {

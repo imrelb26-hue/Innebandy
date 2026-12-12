@@ -20,3 +20,9 @@ python3 -m http.server 8000
 åpne API. API-et viser bare spiller- og keeperlister når statistikken er
 publisert for den valgte turneringen. Hvis turneringslistene ikke er publisert,
 beregner siden mål og assists fra de publiserte kamphendelsene.
+
+## Gemini-spørsmål
+
+Dialogen «Spør Gemini» sender spørsmål og publisert statistikk direkte til
+Geminis API. Legg inn en Gemini API-nøkkel i dialogen når du bruker den.
+Nøkkelen lagres ikke i prosjektet eller i nettleserens varige lagring.

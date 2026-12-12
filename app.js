@@ -47,12 +47,13 @@ const geminiDialogClose = document.querySelector("#gemini-dialog-close");
 const geminiForm = document.querySelector("#gemini-form");
 const geminiQuestion = document.querySelector("#gemini-question");
 const geminiChat = document.querySelector("#gemini-chat");
+const geminiApiKeyInput = document.querySelector("#gemini-api-key");
+const geminiSubmit = document.querySelector(".gemini-submit");
 const categoryToggle = document.querySelector("#category-toggle");
 const categoryPanel = document.querySelector("#category-panel");
 
 let allPlayers = [];
 let matchSummaries = [];
-let goalEvents = [];
 let matchPlayerPerformances = [];
 
 function firstValue(record, keys) {
@@ -214,199 +215,70 @@ function updateSearch() {
   }
 }
 
-function normalizeText(value) {
-  return value
-    .toLocaleLowerCase("no")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function formatPlayerStats(player) {
-  const stats = [
-    player.goals === undefined ? "" : `${player.goals} mål`,
-    player.assists === undefined ? "" : `${player.assists} assists`,
-    player.saves === undefined ? "" : `${player.saves} redninger`,
-  ].filter(Boolean);
-  return stats.length ? stats.join(", ") : "ingen publisert statistikk";
-}
-
-function formatGoalTime(time) {
-  const seconds = Number(time);
-  if (!Number.isFinite(seconds) || seconds < 0) return "";
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = Math.round(seconds % 60);
-  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
-}
-
-function formatMatchDate(matchDate) {
-  const date = new Date(matchDate);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("no-NO", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function findPlayer(question) {
-  const normalizedQuestion = normalizeText(question);
-  const exactMatch = allPlayers.find((item) =>
-    normalizedQuestion.includes(normalizeText(item.name)),
-  );
-  if (exactMatch) return exactMatch;
-
-  const firstNameMatches = allPlayers.filter((item) => {
-    const firstName = normalizeText(item.name).split(/\s+/)[0];
-    return firstName && normalizedQuestion.includes(firstName);
-  });
-  return firstNameMatches.length === 1 ? firstNameMatches[0] : undefined;
-}
-
-function answerQuestion(question) {
-  const normalizedQuestion = normalizeText(question);
-  const player = findPlayer(question);
-
-  const asksForGoalTime = normalizedQuestion.includes("nar")
-    || normalizedQuestion.includes("når");
-  const asksForGoal = normalizedQuestion.includes("mal")
-    || normalizedQuestion.includes("mål")
-    || normalizedQuestion.includes("score");
-  if (player && asksForGoalTime && asksForGoal) {
-    const playerGoals = goalEvents.filter((event) =>
-      event.name === player.name
-      && event.team === player.team
-    );
-    if (playerGoals.length > 0) {
-      return playerGoals.map((event) => {
-        const time = formatGoalTime(event.time);
-        const date = formatMatchDate(event.matchDate);
-        const match = `${event.home} - ${event.away}`;
-        const details = [time ? `${time} inn i kampen` : "", match, date]
-          .filter(Boolean)
-          .join(", ");
-        return `${event.name} scoret målet sitt ${details}.`;
-      }).join("\n");
-    }
-    return `Jeg finner ikke måltid for ${player.name} i de publiserte kampene.`;
-  }
-
-  if (player) {
-    return `${player.name} (${player.team}): ${formatPlayerStats(player)}.`;
-  }
-
-  const asksForBest = normalizedQuestion.includes("best")
-    || normalizedQuestion.includes("beste");
-  const asksForMatch = normalizedQuestion.includes("kamp")
-    || normalizedQuestion.includes("match");
-  if (asksForBest && asksForMatch) {
-    const latestMatch = matchPlayerPerformances[0];
-    if (!latestMatch) {
-      return "Jeg finner ikke spillerdata for den siste publiserte kampen.";
-    }
-
-    const bestPlayer = [...latestMatch.players]
-      .sort((a, b) =>
-        (b.goals + b.assists) - (a.goals + a.assists)
-        || b.goals - a.goals
-        || b.assists - a.assists
-      )[0];
-    if (bestPlayer && (bestPlayer.goals > 0 || bestPlayer.assists > 0)) {
-      const details = [
-        bestPlayer.goals > 0 ? `${bestPlayer.goals} mål` : "",
-        bestPlayer.assists > 0
-          ? `${bestPlayer.assists} ${bestPlayer.assists === 1 ? "assist" : "assists"}`
-          : "",
-      ].filter(Boolean).join(" og ");
-      return `Beste spiller i siste publiserte kamp (${latestMatch.home} - ${latestMatch.away}): ${bestPlayer.name} (${bestPlayer.team}) med ${details}.`;
-    }
-
-    const bestKeeper = [...latestMatch.keepers]
-      .sort((a, b) => b.saves - a.saves || b.savePercentage - a.savePercentage)[0];
-    if (bestKeeper && bestKeeper.saves > 0) {
-      return `Beste keeper i siste publiserte kamp (${latestMatch.home} - ${latestMatch.away}): ${bestKeeper.name} (${bestKeeper.team}) med ${bestKeeper.saves} redninger og ${bestKeeper.savePercentage}% redningsprosent.`;
-    }
-
-    return `Jeg finner ikke nok spillerdata fra siste publiserte kamp (${latestMatch.home} - ${latestMatch.away}).`;
-  }
-
-  if (
-    normalizedQuestion.includes("kamp")
-    || normalizedQuestion.includes("match")
-    || normalizedQuestion.includes("resultat")
-  ) {
-    const requestedMatch = matchSummaries.find((match) =>
-      normalizedQuestion.includes(normalizeText(match.home))
-      || normalizedQuestion.includes(normalizeText(match.away)),
-    );
-    const match = requestedMatch || matchSummaries[0];
-    if (match) {
-      return `Siste publiserte kamp: ${match.home} ${match.homeGoals}-${match.awayGoals} ${match.away}.`;
-    }
-    return "Jeg finner ikke en publisert kamp i turneringen.";
-  }
-
-  if (
-    normalizedQuestion.includes("keeper")
-    || normalizedQuestion.includes("malvakt")
-    || normalizedQuestion.includes("redning")
-  ) {
-    const keeper = allPlayers
-      .filter((item) => item.saves !== undefined)
-      .sort((a, b) => b.saves - a.saves)[0];
-    if (keeper) {
-      return `${keeper.name} (${keeper.team}) har flest redninger i de publiserte kampene: ${keeper.saves}.`;
-    }
-    return "Keeperstatistikk er ikke publisert ennå.";
-  }
-
-  if (normalizedQuestion.includes("assist")) {
-    const leader = allPlayers
-      .filter((item) => item.assists !== undefined)
-      .sort((a, b) => b.assists - a.assists)[0];
-    if (leader) {
-      return `${leader.name} (${leader.team}) leder assists med ${leader.assists}.`;
-    }
-  }
-
-  if (
-    normalizedQuestion.includes("mal")
-    || normalizedQuestion.includes("toppscorer")
-    || normalizedQuestion.includes("scorer")
-  ) {
-    const leader = allPlayers
-      .filter((item) => item.goals !== undefined)
-      .sort((a, b) => b.goals - a.goals)[0];
-    if (leader) {
-      return `${leader.name} (${leader.team}) leder målstatistikken med ${leader.goals} mål.`;
-    }
-  }
-
-  const topScorer = allPlayers
-    .filter((item) => item.goals !== undefined)
-    .sort((a, b) => b.goals - a.goals)[0];
-  const topAssist = allPlayers
-    .filter((item) => item.assists !== undefined)
-    .sort((a, b) => b.assists - a.assists)[0];
-  if (topScorer || topAssist) {
-    const summaries = [];
-    if (topScorer) {
-      summaries.push(`Toppscorer: ${topScorer.name} med ${topScorer.goals} mål.`);
-    }
-    if (topAssist) {
-      summaries.push(`Mest assists: ${topAssist.name} med ${topAssist.assists}.`);
-    }
-    return summaries.join("\n");
-  }
-
-  return "Jeg finner ikke nok statistikk til å svare på det spørsmålet.";
-}
-
 function appendChatMessage(message, kind) {
   const item = document.createElement("p");
   item.className = `chat-message is-${kind}`;
   item.textContent = message;
   geminiChat.append(item);
   geminiChat.scrollTop = geminiChat.scrollHeight;
+  return item;
+}
+
+function buildGeminiContext() {
+  return {
+    tournament: tournamentName.textContent,
+    players: allPlayers.slice(0, 100),
+    matches: matchSummaries.slice(0, 20),
+    latestMatchPerformances: matchPlayerPerformances.slice(0, 10),
+  };
+}
+
+async function askGemini(question, apiKey) {
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{
+            text: "Du er en norsk statistikkhjelper for innebandy. Bruk bare den leverte statistikken og kampdataene. Hvis data mangler, si det tydelig. Ikke oppfinn spillere eller resultater. Svar kort og konkret på norsk.",
+          }],
+        },
+        contents: [{
+          role: "user",
+          parts: [{
+            text: JSON.stringify({
+              question,
+              context: buildGeminiContext(),
+            }),
+          }],
+        }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 600,
+        },
+      }),
+    },
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error?.message || `Gemini svarte med HTTP ${response.status}.`);
+  }
+
+  const answer = data.candidates?.[0]?.content?.parts
+    ?.map((part) => part.text)
+    .filter(Boolean)
+    .join("\n")
+    .trim();
+  if (!answer) {
+    throw new Error("Gemini returnerte ikke et svar.");
+  }
+  return answer;
 }
 
 async function fetchJson(url) {
@@ -424,7 +296,6 @@ async function loadStatistics() {
   retryButton.hidden = true;
   allPlayers = [];
   matchSummaries = [];
-  goalEvents = [];
   matchPlayerPerformances = [];
   for (const source of [sources.scorers, sources.assists]) {
     source.showMoreButton.hidden = true;
@@ -520,7 +391,6 @@ async function loadStatistics() {
 
       const matchPlayers = new Map();
       const matchKeepers = new Map();
-      const matchGoalEvents = [];
       for (const result of incidentResults) {
         if (result.status !== "fulfilled") continue;
         const { match, data } = result.value;
@@ -561,16 +431,6 @@ async function loadStatistics() {
           if (incident.incidentSubType === "Assist") existing.assists += 1;
           matchPlayerMap.set(key, existing);
 
-          if (incident.incidentSubType === "Målscorer") {
-            matchGoalEvents.push({
-              name,
-              team,
-              time: incident.time,
-              matchDate: match.matchDate,
-              home: match.hometeamOverriddenName || match.hometeam,
-              away: match.awayteamOverriddenName || match.awayteam,
-            });
-          }
         }
 
         for (const [key, player] of matchPlayerMap) {
@@ -619,7 +479,6 @@ async function loadStatistics() {
       }
 
       matchPlayerPerformances.sort((a, b) => b.matchDate.localeCompare(a.matchDate));
-      goalEvents = matchGoalEvents;
       matchKeeperStats = [...matchKeepers.values()]
         .map((keeper) => ({
           name: keeper.name,
@@ -808,13 +667,31 @@ for (const suggestion of document.querySelectorAll("[data-prompt]")) {
   });
 }
 
-geminiForm.addEventListener("submit", (event) => {
+geminiForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const question = geminiQuestion.value.trim();
+  const apiKey = geminiApiKeyInput.value.trim();
   if (!question) return;
+  if (!apiKey) {
+    appendChatMessage("Legg inn en Gemini API-nøkkel før du spør.", "assistant");
+    geminiApiKeyInput.focus();
+    return;
+  }
+
   appendChatMessage(question, "user");
-  appendChatMessage(answerQuestion(question), "assistant");
+  const loadingMessage = appendChatMessage("Gemini analyserer statistikken...", "assistant");
   geminiQuestion.value = "";
+  geminiSubmit.disabled = true;
+  geminiSubmit.textContent = "Tenker...";
+
+  try {
+    loadingMessage.textContent = await askGemini(question, apiKey);
+  } catch (error) {
+    loadingMessage.textContent = `Kunne ikke hente svar fra Gemini: ${error.message}`;
+  } finally {
+    geminiSubmit.disabled = false;
+    geminiSubmit.textContent = "Spør";
+  }
 });
 
 document.querySelector(".source-link").href = KAMPSENTER_URL;

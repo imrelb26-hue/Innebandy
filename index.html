@@ -254,7 +254,7 @@
         <p class="dialog-kicker">AI-HJELPER</p>
         <h2>Spør Gemini</h2>
         <p class="dialog-description">
-          Innebygd statistikkhjelper. Skriv om en kamp eller en spiller.
+          Gemini bruker den publiserte statistikken for å svare på spørsmål om kamper og spillere.
         </p>
         <div class="gemini-chat" id="gemini-chat" aria-live="polite">
           <p class="chat-message is-assistant">
@@ -262,6 +262,18 @@
           </p>
         </div>
         <form id="gemini-form">
+          <label for="gemini-api-key">Gemini API-nøkkel</label>
+          <input
+            id="gemini-api-key"
+            name="apiKey"
+            type="password"
+            autocomplete="off"
+            placeholder="Lim inn API-nøkkelen din"
+            required
+          >
+          <p class="api-key-help">
+            Nøkkelen brukes direkte i denne nettleseren og lagres ikke i koden.
+          </p>
           <label for="gemini-question">Hva vil du vite?</label>
           <textarea
             id="gemini-question"

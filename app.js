@@ -98,6 +98,11 @@ function statValue(record, stat) {
   return Number.isFinite(value) ? value : null;
 }
 
+function calculateSavePercentage(shotsAgainst, goalsAgainst) {
+  if (!shotsAgainst) return 0;
+  return Math.round(((shotsAgainst - goalsAgainst) / shotsAgainst) * 1000) / 10;
+}
+
 function normalizePlayers(data, stat) {
   const records = Array.isArray(data) ? data : data?.result;
   if (!Array.isArray(records)) {
@@ -471,9 +476,10 @@ async function loadStatistics() {
             name: keeper.name,
             team: keeper.team,
             saves: keeper.shotsAgainst - keeper.goalsAgainst,
-            savePercentage: keeper.shotsAgainst
-              ? Math.round(((keeper.shotsAgainst - keeper.goalsAgainst) / keeper.shotsAgainst) * 100)
-              : 0,
+            savePercentage: calculateSavePercentage(
+              keeper.shotsAgainst,
+              keeper.goalsAgainst,
+            ),
           })),
         });
       }
@@ -486,9 +492,10 @@ async function loadStatistics() {
           value: keeper.shotsAgainst - keeper.goalsAgainst,
           shotsAgainst: keeper.shotsAgainst,
           goalsAgainst: keeper.goalsAgainst,
-          savePercentage: keeper.shotsAgainst
-            ? Math.round(((keeper.shotsAgainst - keeper.goalsAgainst) / keeper.shotsAgainst) * 100)
-            : 0,
+          savePercentage: calculateSavePercentage(
+            keeper.shotsAgainst,
+            keeper.goalsAgainst,
+          ),
         }))
         .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
 
@@ -566,36 +573,40 @@ async function loadStatistics() {
         });
       }
 
-      const savePercentagePlayers = goalkeepers
-        .filter((player) => player.savePercentage !== undefined)
+    }
+
+    const savePercentageSource = matchKeeperStats.length > 0
+      ? matchKeeperStats
+      : goalkeepers;
+    const savePercentagePlayers = savePercentageSource
+      .filter((player) => player.savePercentage !== undefined)
+      .map((player) => ({
+        name: player.name,
+        team: player.team,
+        value: player.savePercentage,
+      }))
+      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
+    renderList(
+      sources.savePercentage.list,
+      savePercentagePlayers,
+      sources.savePercentage.label,
+    );
+
+    const totalGoals = playerStats.reduce((sum, player) => sum + player.value, 0);
+    const goalPercentagePlayers = totalGoals
+      ? playerStats
         .map((player) => ({
           name: player.name,
           team: player.team,
-          value: player.savePercentage,
+          value: Math.round((player.value / totalGoals) * 1000) / 10,
         }))
-        .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
-      renderList(
-        sources.savePercentage.list,
-        savePercentagePlayers,
-        sources.savePercentage.label,
-      );
-
-      const totalGoals = playerStats.reduce((sum, player) => sum + player.value, 0);
-      const goalPercentagePlayers = totalGoals
-        ? playerStats
-          .map((player) => ({
-            name: player.name,
-            team: player.team,
-            value: Math.round((player.value / totalGoals) * 1000) / 10,
-          }))
-          .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"))
-        : [];
-      renderList(
-        sources.goalPercentage.list,
-        goalPercentagePlayers,
-        sources.goalPercentage.label,
-      );
-    }
+        .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"))
+      : [];
+    renderList(
+      sources.goalPercentage.list,
+      goalPercentagePlayers,
+      sources.goalPercentage.label,
+    );
   } else {
     renderEmpty(
       sources.goalkeepers.list,

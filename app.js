@@ -24,6 +24,16 @@ const sources = {
     stat: "saves",
     label: "redninger",
   },
+  savePercentage: {
+    list: document.querySelector("#save-percentage-list"),
+    stat: "savePercentage",
+    label: "%",
+  },
+  goalPercentage: {
+    list: document.querySelector("#goal-percentage-list"),
+    stat: "goalPercentage",
+    label: "%",
+  },
 };
 
 const searchInput = document.querySelector("#player-search");
@@ -37,9 +47,13 @@ const geminiDialogClose = document.querySelector("#gemini-dialog-close");
 const geminiForm = document.querySelector("#gemini-form");
 const geminiQuestion = document.querySelector("#gemini-question");
 const geminiChat = document.querySelector("#gemini-chat");
+const categoryToggle = document.querySelector("#category-toggle");
+const categoryPanel = document.querySelector("#category-panel");
 
 let allPlayers = [];
 let matchSummaries = [];
+let goalEvents = [];
+let matchPlayerPerformances = [];
 
 function firstValue(record, keys) {
   for (const key of keys) {
@@ -216,14 +230,103 @@ function formatPlayerStats(player) {
   return stats.length ? stats.join(", ") : "ingen publisert statistikk";
 }
 
-function answerQuestion(question) {
+function formatGoalTime(time) {
+  const seconds = Number(time);
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = Math.round(seconds % 60);
+  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+function formatMatchDate(matchDate) {
+  const date = new Date(matchDate);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("no-NO", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function findPlayer(question) {
   const normalizedQuestion = normalizeText(question);
-  const player = allPlayers.find((item) =>
+  const exactMatch = allPlayers.find((item) =>
     normalizedQuestion.includes(normalizeText(item.name)),
   );
+  if (exactMatch) return exactMatch;
+
+  const firstNameMatches = allPlayers.filter((item) => {
+    const firstName = normalizeText(item.name).split(/\s+/)[0];
+    return firstName && normalizedQuestion.includes(firstName);
+  });
+  return firstNameMatches.length === 1 ? firstNameMatches[0] : undefined;
+}
+
+function answerQuestion(question) {
+  const normalizedQuestion = normalizeText(question);
+  const player = findPlayer(question);
+
+  const asksForGoalTime = normalizedQuestion.includes("nar")
+    || normalizedQuestion.includes("når");
+  const asksForGoal = normalizedQuestion.includes("mal")
+    || normalizedQuestion.includes("mål")
+    || normalizedQuestion.includes("score");
+  if (player && asksForGoalTime && asksForGoal) {
+    const playerGoals = goalEvents.filter((event) =>
+      event.name === player.name
+      && event.team === player.team
+    );
+    if (playerGoals.length > 0) {
+      return playerGoals.map((event) => {
+        const time = formatGoalTime(event.time);
+        const date = formatMatchDate(event.matchDate);
+        const match = `${event.home} - ${event.away}`;
+        const details = [time ? `${time} inn i kampen` : "", match, date]
+          .filter(Boolean)
+          .join(", ");
+        return `${event.name} scoret målet sitt ${details}.`;
+      }).join("\n");
+    }
+    return `Jeg finner ikke måltid for ${player.name} i de publiserte kampene.`;
+  }
 
   if (player) {
     return `${player.name} (${player.team}): ${formatPlayerStats(player)}.`;
+  }
+
+  const asksForBest = normalizedQuestion.includes("best")
+    || normalizedQuestion.includes("beste");
+  const asksForMatch = normalizedQuestion.includes("kamp")
+    || normalizedQuestion.includes("match");
+  if (asksForBest && asksForMatch) {
+    const latestMatch = matchPlayerPerformances[0];
+    if (!latestMatch) {
+      return "Jeg finner ikke spillerdata for den siste publiserte kampen.";
+    }
+
+    const bestPlayer = [...latestMatch.players]
+      .sort((a, b) =>
+        (b.goals + b.assists) - (a.goals + a.assists)
+        || b.goals - a.goals
+        || b.assists - a.assists
+      )[0];
+    if (bestPlayer && (bestPlayer.goals > 0 || bestPlayer.assists > 0)) {
+      const details = [
+        bestPlayer.goals > 0 ? `${bestPlayer.goals} mål` : "",
+        bestPlayer.assists > 0
+          ? `${bestPlayer.assists} ${bestPlayer.assists === 1 ? "assist" : "assists"}`
+          : "",
+      ].filter(Boolean).join(" og ");
+      return `Beste spiller i siste publiserte kamp (${latestMatch.home} - ${latestMatch.away}): ${bestPlayer.name} (${bestPlayer.team}) med ${details}.`;
+    }
+
+    const bestKeeper = [...latestMatch.keepers]
+      .sort((a, b) => b.saves - a.saves || b.savePercentage - a.savePercentage)[0];
+    if (bestKeeper && bestKeeper.saves > 0) {
+      return `Beste keeper i siste publiserte kamp (${latestMatch.home} - ${latestMatch.away}): ${bestKeeper.name} (${bestKeeper.team}) med ${bestKeeper.saves} redninger og ${bestKeeper.savePercentage}% redningsprosent.`;
+    }
+
+    return `Jeg finner ikke nok spillerdata fra siste publiserte kamp (${latestMatch.home} - ${latestMatch.away}).`;
   }
 
   if (
@@ -321,6 +424,8 @@ async function loadStatistics() {
   retryButton.hidden = true;
   allPlayers = [];
   matchSummaries = [];
+  goalEvents = [];
+  matchPlayerPerformances = [];
   for (const source of [sources.scorers, sources.assists]) {
     source.showMoreButton.hidden = true;
     source.showMoreButton.textContent = "Se mer";
@@ -415,6 +520,7 @@ async function loadStatistics() {
 
       const matchPlayers = new Map();
       const matchKeepers = new Map();
+      const matchGoalEvents = [];
       for (const result of incidentResults) {
         if (result.status !== "fulfilled") continue;
         const { match, data } = result.value;
@@ -422,6 +528,8 @@ async function loadStatistics() {
           [match.hometeamId, match.hometeamOverriddenName || match.hometeam],
           [match.awayteamId, match.awayteamOverriddenName || match.awayteam],
         ]);
+        const matchPlayerMap = new Map();
+        const matchKeeperMap = new Map();
         for (const incident of data?.matchIncidents || []) {
           if (
             incident.incidentSubType === "Målvakt"
@@ -430,7 +538,7 @@ async function loadStatistics() {
             const name = `${incident.firstName || ""} ${incident.lastName || ""}`.trim();
             const team = teamsByOrg.get(incident.orgId) || "Ukjent lag";
             const key = `${name}|${team}`;
-            const keeper = matchKeepers.get(key) || {
+            const keeper = matchKeeperMap.get(key) || {
               name,
               team,
               shotsAgainst: 0,
@@ -438,7 +546,7 @@ async function loadStatistics() {
             };
             keeper.shotsAgainst += 1;
             if (incident.incidentType === "Mål") keeper.goalsAgainst += 1;
-            matchKeepers.set(key, keeper);
+            matchKeeperMap.set(key, keeper);
           }
 
           if (incident.incidentType !== "Mål") continue;
@@ -448,13 +556,70 @@ async function loadStatistics() {
           const name = `${incident.firstName || ""} ${incident.lastName || ""}`.trim();
           const team = teamsByOrg.get(incident.orgId) || "Ukjent lag";
           const key = `${name}|${team}`;
-          const existing = matchPlayers.get(key) || { name, team, value: 0, assists: 0 };
+          const existing = matchPlayerMap.get(key) || { name, team, value: 0, assists: 0 };
           if (incident.incidentSubType === "Målscorer") existing.value += 1;
           if (incident.incidentSubType === "Assist") existing.assists += 1;
+          matchPlayerMap.set(key, existing);
+
+          if (incident.incidentSubType === "Målscorer") {
+            matchGoalEvents.push({
+              name,
+              team,
+              time: incident.time,
+              matchDate: match.matchDate,
+              home: match.hometeamOverriddenName || match.hometeam,
+              away: match.awayteamOverriddenName || match.awayteam,
+            });
+          }
+        }
+
+        for (const [key, player] of matchPlayerMap) {
+          const existing = matchPlayers.get(key) || {
+            name: player.name,
+            team: player.team,
+            value: 0,
+            assists: 0,
+          };
+          existing.value += player.value;
+          existing.assists += player.assists;
           matchPlayers.set(key, existing);
         }
+
+        for (const [key, keeper] of matchKeeperMap) {
+          const existing = matchKeepers.get(key) || {
+            name: keeper.name,
+            team: keeper.team,
+            shotsAgainst: 0,
+            goalsAgainst: 0,
+          };
+          existing.shotsAgainst += keeper.shotsAgainst;
+          existing.goalsAgainst += keeper.goalsAgainst;
+          matchKeepers.set(key, existing);
+        }
+
+        matchPlayerPerformances.push({
+          matchDate: match.matchDate,
+          home: match.hometeamOverriddenName || match.hometeam,
+          away: match.awayteamOverriddenName || match.awayteam,
+          players: [...matchPlayerMap.values()].map((player) => ({
+            name: player.name,
+            team: player.team,
+            goals: player.value,
+            assists: player.assists,
+          })),
+          keepers: [...matchKeeperMap.values()].map((keeper) => ({
+            name: keeper.name,
+            team: keeper.team,
+            saves: keeper.shotsAgainst - keeper.goalsAgainst,
+            savePercentage: keeper.shotsAgainst
+              ? Math.round(((keeper.shotsAgainst - keeper.goalsAgainst) / keeper.shotsAgainst) * 100)
+              : 0,
+          })),
+        });
       }
 
+      matchPlayerPerformances.sort((a, b) => b.matchDate.localeCompare(a.matchDate));
+      goalEvents = matchGoalEvents;
       matchKeeperStats = [...matchKeepers.values()]
         .map((keeper) => ({
           name: keeper.name,
@@ -541,6 +706,36 @@ async function loadStatistics() {
           saves: player.value,
         });
       }
+
+      const savePercentagePlayers = goalkeepers
+        .filter((player) => player.savePercentage !== undefined)
+        .map((player) => ({
+          name: player.name,
+          team: player.team,
+          value: player.savePercentage,
+        }))
+        .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"));
+      renderList(
+        sources.savePercentage.list,
+        savePercentagePlayers,
+        sources.savePercentage.label,
+      );
+
+      const totalGoals = playerStats.reduce((sum, player) => sum + player.value, 0);
+      const goalPercentagePlayers = totalGoals
+        ? playerStats
+          .map((player) => ({
+            name: player.name,
+            team: player.team,
+            value: Math.round((player.value / totalGoals) * 1000) / 10,
+          }))
+          .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "no"))
+        : [];
+      renderList(
+        sources.goalPercentage.list,
+        goalPercentagePlayers,
+        sources.goalPercentage.label,
+      );
     }
   } else {
     renderEmpty(
@@ -579,6 +774,19 @@ retryButton.addEventListener("click", loadStatistics);
 
 setupShowMore(sources.scorers.showMoreButton, sources.scorers.list);
 setupShowMore(sources.assists.showMoreButton, sources.assists.list);
+
+categoryToggle.addEventListener("click", () => {
+  const isExpanded = categoryToggle.getAttribute("aria-expanded") === "true";
+  categoryToggle.setAttribute("aria-expanded", String(!isExpanded));
+  categoryPanel.hidden = isExpanded;
+});
+
+for (const categoryLink of categoryPanel.querySelectorAll("a")) {
+  categoryLink.addEventListener("click", () => {
+    categoryToggle.setAttribute("aria-expanded", "false");
+    categoryPanel.hidden = true;
+  });
+}
 
 askGeminiButton.addEventListener("click", () => {
   geminiDialog.showModal();

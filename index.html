@@ -96,14 +96,34 @@
             <p class="eyebrow">SESONGEN SÅ LANGT</p>
             <h2 id="leaders-title">Spillerstatistikk</h2>
           </div>
-          <div class="live-status" id="data-status" role="status">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span>Laster statistikk</span>
+          <div class="heading-actions">
+            <div class="live-status" id="data-status" role="status">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Laster statistikk</span>
+            </div>
+            <button
+              type="button"
+              class="category-toggle"
+              id="category-toggle"
+              aria-expanded="false"
+              aria-controls="category-panel"
+            >
+              Alle kategorier
+              <span aria-hidden="true">⌄</span>
+            </button>
           </div>
         </div>
 
+        <nav class="category-panel" id="category-panel" aria-label="Statistikk-kategorier" hidden>
+          <a href="#scorers-card"><span>01</span>Mål</a>
+          <a href="#assists-card"><span>02</span>Assists</a>
+          <a href="#goalkeepers-card"><span>03</span>Redninger</a>
+          <a href="#save-percentage-card"><span>04</span>Redningsprosent</a>
+          <a href="#goal-percentage-card"><span>05</span>Målprosent</a>
+        </nav>
+
         <div class="leaderboards">
-          <section class="leaderboard-card" aria-labelledby="scorers-title">
+          <section class="leaderboard-card" id="scorers-card" aria-labelledby="scorers-title">
             <div class="card-heading">
               <span class="card-icon goals-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none">
@@ -133,7 +153,7 @@
             </button>
           </section>
 
-          <section class="leaderboard-card" aria-labelledby="assists-title">
+          <section class="leaderboard-card" id="assists-card" aria-labelledby="assists-title">
             <div class="card-heading">
               <span class="card-icon assists-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none">
@@ -163,7 +183,7 @@
             </button>
           </section>
 
-          <section class="leaderboard-card" aria-labelledby="goalkeepers-title">
+          <section class="leaderboard-card" id="goalkeepers-card" aria-labelledby="goalkeepers-title">
             <div class="card-heading">
               <span class="card-icon saves-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none">
@@ -181,6 +201,36 @@
               <span>#</span><span>SPILLER / LAG</span><span>RED</span>
             </div>
             <ol class="leader-list" id="goalkeepers-list" aria-labelledby="goalkeepers-title"></ol>
+          </section>
+
+          <section class="leaderboard-card" id="save-percentage-card" aria-labelledby="save-percentage-title">
+            <div class="card-heading">
+              <span class="card-icon percentage-icon" aria-hidden="true">%</span>
+              <span class="card-title-wrap">
+                <span class="card-kicker">KVALITET</span>
+                <h3 id="save-percentage-title">Redningsprosent</h3>
+              </span>
+              <span class="card-number">04</span>
+            </div>
+            <div class="table-head" aria-hidden="true">
+              <span>#</span><span>SPILLER / LAG</span><span>PROSENT</span>
+            </div>
+            <ol class="leader-list" id="save-percentage-list" aria-labelledby="save-percentage-title"></ol>
+          </section>
+
+          <section class="leaderboard-card" id="goal-percentage-card" aria-labelledby="goal-percentage-title">
+            <div class="card-heading">
+              <span class="card-icon percentage-icon" aria-hidden="true">%</span>
+              <span class="card-title-wrap">
+                <span class="card-kicker">ANDEL AV MÅL</span>
+                <h3 id="goal-percentage-title">Målprosent</h3>
+              </span>
+              <span class="card-number">05</span>
+            </div>
+            <div class="table-head" aria-hidden="true">
+              <span>#</span><span>SPILLER / LAG</span><span>PROSENT</span>
+            </div>
+            <ol class="leader-list" id="goal-percentage-list" aria-labelledby="goal-percentage-title"></ol>
           </section>
         </div>
         <p class="data-note">
